@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "workflow-spec.schema.json",
+  "title": "UiPath Workflow JSON Spec",
+  "description": "Input format for generate_workflow.py. Describes arguments, variables, and activities for a single .xaml workflow file. The generator translates this into structurally correct UiPath Studio XAML.",
+  "type": "object",
+  "required": ["class_name", "activities"],
+  "additionalProperties": false,
+  "properties": {
+    "class_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Maps to the XAML x:Class attribute. Use PascalCase with app prefix, e.g. 'ACME_Launch'."
+    },
+    "arguments": {
+      "type": "array",
+      "description": "Workflow-level arguments (InArgument / OutArgument / InOutArgument in XAML).",
+      "items": { "$ref": "#/$defs/argument" }
+    },
+    "variables": {
+      "type": "array",
+      "description": "Workflow-level variables scoped to the sequence.",
+      "items": { "$ref": "#/$defs/variable" }
+    },
+    "activities": {
+      "type": "array",
+      "description": "Ordered list of activities to generate.",
+      "items": { "$ref": "#/$defs/activity" }
+    }
+  },
+  "$defs": {
+    "type_value": {
+      "type": "string",
+      "description": "Short-form type name from TYPE_MAP_BASE, or an already-prefixed XAML type (e.g. 'x:String', 'sd:DataTable').",
+      "examples": [
+        "String", "Int32", "Int64", "Boolean", "Double", "Decimal", "Object",
+        "DateTime", "TimeSpan", "SecureString",
+        "UiElement", "QueueItem", "GenericValue",
+        "DataTable", "DataRow",
+        "Dictionary", "Array_String", "Array_Int32", "Array_Object",
+        "JObject", "JArray",
+        "MailMessage"
+      ]
+    },
+    "argument": {
+      "type": "object",
+      "required": ["name", "direction", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Argument name. Convention: direction-prefixed, e.g. 'in_strUrl', 'out_boolSuccess', 'io_dtData'."
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["In", "Out", "InOut"]
+        },
+        "type": { "$ref": "#/$defs/type_value" },
+        "default": {
+          "type": "string",
+          "description": "Optional default value expression (VB.NET syntax)."
+        }
+      }
+    },
+    "variable": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Variable name. Convention: type-prefixed, e.g. 'strName', 'dt_Report', 'boolSuccess'."
+        },
+        "type": { "$ref": "#/$defs/type_value" },
+        "default": {
+          "type": "string",
+          "description": "Optional default value expression (VB.NET syntax)."
+        }
+      }
+    },
+    "obj_repo_ref": {
+      "type": "object",
+      "description": "Object Repository reference for a UI element. Values come from refs.json -> elements -> 'AppName/ScreenName/ElementName'.",
+      "required": ["reference", "content_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "type": "string",
+          "description": "LibraryId/ElementId path, e.g. 'tDVvDluzTB-bqL3Nni6-OA/CY0fwCmbTAiwxY-rk6gyEQ'."
+        },
+        "content_hash": {
+          "type": "string",
+          "description": "Integrity check hash against the Object Repository XML."
+        },
+        "guid": {
+          "type": "string",
+          "description": "Element GUID. Required for element-level references (not app-level).",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      }
+    },
+    "obj_repo_app_ref": {
+      "type": "object",
+      "description": "Object Repository reference for an application (NApplicationCard). Values come from refs.json -> apps -> 'AppName'.",
+      "required": ["reference", "content_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "type": "string"
+        },
+        "content_hash": {
+          "type": "string"
+        }
+      }
+    },
+    "gen_name": {
+      "type": "string",
+      "description": "Generator name. Dispatches to the matching deterministic Python generator in generate_activities/.",
+      "enum": [
+        "nclick", "ntypeinto", "nselectitem", "ngettext", "ncheckstate", "ncheck",
+        "nhover", "ndoubleclick", "nrightclick", "nkeyboardshortcuts", "nmousescroll",
+        "napplicationcard_open", "napplicationcard_attach", "napplicationcard_close",
+        "napplicationcard_desktop_open",
+        "ngotourl", "ngeturl", "nextractdata", "pick_login_validation",
+        "if", "if_else_if", "foreach", "foreach_row", "foreach_file",
+        "while", "do_while", "switch", "flowchart", "state_machine",
+        "parallel", "parallel_foreach",
+        "assign", "multiple_assign",
+        "build_data_table", "add_data_row", "add_data_column",
+        "filter_data_table", "sort_data_table", "join_data_tables",
+        "lookup_data_table", "merge_data_table", "output_data_table",
+        "remove_data_column", "remove_duplicate_rows", "generate_data_table",
+        "variables_block",
+        "try_catch", "throw", "rethrow", "retryscope",
+        "invoke_workflow", "invoke_code", "invoke_method",
+        "log_message", "logmessage", "comment", "comment_out",
+        "break", "continue", "kill_process", "add_log_fields", "remove_log_fields",
+        "should_stop", "take_screenshot_and_save", "terminate_workflow",
+        "input_dialog", "message_box",
+        "add_queue_item", "bulk_add_queue_items", "get_queue_item",
+        "get_robot_asset", "getrobotcredential",
+        "net_http_request", "deserialize_json",
+        "copy_file", "move_file", "delete_file", "create_directory",
+        "path_exists", "read_text_file", "write_text_file", "read_csv", "write_csv",
+        "read_range", "write_range", "append_range", "write_cell",
+        "get_imap_mail", "send_mail", "save_mail_attachments",
+        "read_pdf_text", "read_pdf_with_ocr",
+        "database_connect", "execute_query", "execute_non_query"
+      ]
+    },
+    "activity": {
+      "type": "object",
+      "required": ["gen"],
+      "additionalProperties": true,
+      "description": "A single activity node. 'gen' selects the generator; 'args' provides its parameters. Container generators (foreach, try_catch, napplicationcard_open, etc.) accept child activity lists.",
+      "properties": {
+        "gen": { "$ref": "#/$defs/gen_name" },
+        "args": {
+          "type": "object",
+          "description": "Generator-specific arguments. See references/generation.md and references/cheat-sheet.md for per-generator args.",
+          "properties": {
+            "display_name": {
+              "type": "string",
+              "description": "Activity label shown in Studio's designer."
+            },
+            "selector": {
+              "type": "string",
+              "description": "UiPath selector string. Must use single-quoted attribute values, e.g. <webctrl tag='INPUT' />."
+            },
+            "obj_repo": { "$ref": "#/$defs/obj_repo_ref" },
+            "obj_repo_app": { "$ref": "#/$defs/obj_repo_app_ref" },
+            "cases": {
+              "type": "array",
+              "description": "Switch activity case branches.",
+              "items": {
+                "type": "object",
+                "required": ["value"],
+                "properties": {
+                  "value": { "type": "string" },
+                  "children": {
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/activity" }
+                  }
+                }
+              }
+            },
+            "conditions": {
+              "type": "array",
+              "description": "if_else_if condition branches.",
+              "items": {
+                "type": "object",
+                "required": ["condition"],
+                "properties": {
+                  "condition": { "type": "string" },
+                  "children": {
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/activity" }
+                  }
+                }
+              }
+            },
+            "catches": {
+              "type": "array",
+              "description": "try_catch exception handlers.",
+              "items": {
+                "type": "object",
+                "required": ["exception_type"],
+                "properties": {
+                  "exception_type": { "type": "string" },
+                  "variable": { "type": "string" },
+                  "children": {
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/activity" }
+                  }
+                }
+              }
+            },
+            "arguments": {
+              "description": "invoke_workflow argument bindings. Each key maps to [direction, type, value_expr], e.g. {\"in_strUrl\": [\"In\", \"String\", \"Config(\\\"URL\\\")\"]}.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": [
+                  { "type": "string", "enum": ["In", "Out", "InOut"] },
+                  { "type": "string" },
+                  { "type": "string" }
+                ]
+              }
+            }
+          }
+        },
+        "children": {
+          "type": "array",
+          "description": "Primary child activity list for container generators.",
+          "items": { "$ref": "#/$defs/activity" }
+        },
+        "try_children": {
+          "type": "array",
+          "description": "try_catch: activities in the Try block.",
+          "items": { "$ref": "#/$defs/activity" }
+        },
+        "then_children": {
+          "type": "array",
+          "description": "if: activities in the Then branch.",
+          "items": { "$ref": "#/$defs/activity" }
+        },
+        "else_children": {
+          "type": "array",
+          "description": "if: activities in the Else branch.",
+          "items": { "$ref": "#/$defs/activity" }
+        },
+        "finally_children": {
+          "type": "array",
+          "description": "try_catch: activities in the Finally block.",
+          "items": { "$ref": "#/$defs/activity" }
+        },
+        "default_children": {
+          "type": "array",
+          "description": "switch: activities for the Default case.",
+          "items": { "$ref": "#/$defs/activity" }
+        },
+        "if_exists_children": {
+          "type": "array",
+          "description": "path_exists: activities executed when path is found.",
+          "items": { "$ref": "#/$defs/activity" }
+        },
+        "if_not_exists_children": {
+          "type": "array",
+          "description": "path_exists: activities executed when path is not found.",
+          "items": { "$ref": "#/$defs/activity" }
+        }
+      }
+    }
+  }
+}
